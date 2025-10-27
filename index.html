@@ -17,7 +17,8 @@
         form-action 'self';
       ">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>陸前高田・高田松原 ３Ｄ同期比較（2006 / 2025）— 起動安定版</title>
+<title>陸前高田・高田松原 ３Ｄ同期比較（2006/2025）— クロスプラットフォーム最適化</title>
+<meta name="description" content="iPhone/Android/PCで同期最優先。起動は低画質→キャッシュ蓄積後に段階アップ。停止フレーム一致、全画面でもフェード操作、縦画面は100dvhでフィット。" />
 <style>
   :root { --bg:#0f1115; --panel:#151822; --muted:#9aa3b2; --fg:#e7ebf3; --accent:#5b9cff; --radius:16px; }
   *{box-sizing:border-box} html,body{height:100%}
@@ -52,12 +53,12 @@
   .slider-handle{position:absolute;top:0;bottom:0;width:2px;background:#ffffff66;left:50%;cursor:ew-resize;z-index:6}
   .slider-dot{position:absolute;top:50%;transform:translate(-50%,-50%);left:50%;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(0,0,0,.35)}
 
-  /* 停止時の極薄オーバーレイ（中央アイコンを隠す／映像は見える） */
+  /* 停止時の極薄オーバーレイ（YouTube中央アイコンを隠す／映像は見える） */
   #pause-mask{position:absolute;inset:0;background:rgba(0,0,0,0.001);display:none;z-index:5}
   #pause-mask.on{display:block}
 
-  /* イントロ（全体タップでも開始） */
-  #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#0b0f1a88,#0b0f1a88);z-index:7;cursor:pointer}
+  /* イントロ */
+  #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#0b0f1a88,#0b0f1a88);z-index:7}
   .intro-box{padding:20px 16px;background:rgba(15,17,23,.55);border:1px solid #20273a;border-radius:14px;backdrop-filter:blur(2px);text-align:center}
   .intro-title{font-weight:800;letter-spacing:.3px;font-size:clamp(16px,3vw,26px);margin-bottom:10px}
   .intro-sub{color:var(--muted);font-size:13px;margin-bottom:8px}
@@ -111,12 +112,14 @@
     .video-shell{ width: 100vw; border-radius: 0; }
     .panel{ margin: 0; border-radius: 0; }
   }
+
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>
 </head>
 <body>
   <div class="wrap">
     <div class="header">
-      <div class="title">陸前高田・高田松原 ３Ｄ同期比較（2006 / 2025）— 起動安定版</div>
+      <div class="title">陸前高田・高田松原 ３Ｄ同期比較（2006 / 2025）— クロスプラットフォーム最適化</div>
     </div>
 
     <div class="video-shell" id="video-shell" aria-label="比較ビュー">
@@ -140,10 +143,10 @@
         <span id="fade-pct-fs" class="time">50%</span>
       </div>
 
-      <!-- イントロ（どこをタップしても開始） -->
+      <!-- イントロ -->
       <div id="intro" role="dialog" aria-modal="true">
         <div class="intro-box">
-          <div class="intro-title">同期準備中…（まずは低画質で確実に開始）</div>
+          <div class="intro-title">同期準備中…（起動は低画質）</div>
           <div class="intro-sub" id="intro-sub">バッファを十分に確保しています</div>
           <div class="bar" id="intro-bar" style="--p:0%"></div>
           <div class="intro-row">
@@ -175,7 +178,6 @@
           <button id="rewind-5">⟲ -5秒</button>
           <button id="play-pause" class="primary" aria-pressed="false">▶ 再生</button>
           <button id="forward-5">+5秒 ⟳</button>
-          <button id="reload">↺ 再読み込み</button>
           <span class="time" id="time-readout">00:00 / 00:00</span>
         </div>
         <input type="range" id="seek" min="0" max="0" value="0" step="0.01" aria-label="シークバー" />
@@ -191,7 +193,7 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-  // ====== 設定（同期最優先・起動安定） ======
+  // ====== 設定（デバイス別に閾値を最適化） ======
   const VIDEO_A = { id:'pfhojhn_n74', label:'2006' }; // leader
   const VIDEO_B = { id:'pdL8hrIGdYA', label:'2025' }; // follower
 
@@ -199,28 +201,34 @@
   const isIOS = /iP(hone|ad|od)/i.test(ua);
   const isAndroid = /Android/i.test(ua);
 
-  // 同期閾値（安定寄せ）
-  const FINE     = 0.08;         // 微小ズレ補正
-  const HARD     = 0.50;         // 大ズレ即seek
-  const COOLDOWN = isIOS ? 700 : 500; // 微小seekのクールダウン
+  // iOSはより保守的、Androidはやや保守、PCはデフォルト
+  const FINE     = isIOS ? 0.10 : isAndroid ? 0.09 : 0.08;
+  const HARD     = 0.50;
+  const COOLDOWN = isIOS ? 700  : isAndroid ? 600  : 500;
 
-  // バッファ基準（iOSは高め）
-  const MIN_FRAC    = isIOS ? 0.25 : 0.16;
-  const MIN_SEC     = isIOS ? 10   : 6;
-  const RESYNC_FRAC = isIOS ? 0.35 : 0.24;
-  const RESYNC_SEC  = isIOS ? 14   : 8;
+  // 再生速度補正（iOSは使わない）
+  const RATE_NORM=1, RATE_FAST=1.25, RATE_SLOW=0.75;
+  const USE_RATE = !isIOS; // iOSは速度補正封印
+  const RATE_DEAD= 0.10, RATE_MAX_HOLD_MS=3500;
 
-  // 画質：iOSはsmall固定、他は開始small→後で状況次第で上げる（ただし本版では安定優先でsmallのまま）
-  const QUALITY_LIST_IOS = ['small'];
-  const QUALITY_LIST_GEN = ['small']; // ←安定最優先。必要なら ['small','medium','large','hd720'] に拡張可
-  const QLIST = isIOS ? QUALITY_LIST_IOS : QUALITY_LIST_GEN;
+  // バッファ基準
+  const MIN_FRAC    = isIOS ? 0.20 : isAndroid ? 0.16 : 0.12;
+  const MIN_SEC     = isIOS ? 8    : isAndroid ? 6    : 5;
+  const RESYNC_FRAC = isIOS ? 0.30 : isAndroid ? 0.24 : 0.20;
+  const RESYNC_SEC  = isIOS ? 12   : isAndroid ? 10   : 8;
+
+  // 画質（低→高） 起動はsmall。iOSはhd720まで
+  const QUALITY_ORDER = isIOS ? ['small','medium','large','hd720']
+                              : ['small','medium','large','hd720','hd1080'];
+  const UPGRADE_FRAC = isIOS ? 0.70 : isAndroid ? 0.65 : 0.60;
+  const UPGRADE_STABLE_MS = isIOS ? 12000 : isAndroid ? 10000 : 9000;
 
   // ====== 状態 ======
   let pA=null, pB=null, readyA=false, readyB=false, playing=false;
   let introOn=true, autoStart=true, started=false;
   let raf=null, tickId=null, total=0, lastFine=0;
-  let lastHardOrPause=0;
-  let watchdogId=null; // 起動監視
+  let rateMode='norm', rateSince=0, lastHardOrPause=0, stableStart=0;
+  const qIndex = { A:0, B:0 }; // small
 
   // ====== 要素 ======
   const $ = id => document.getElementById(id);
@@ -232,24 +240,23 @@
   const btnSlider=$('btn-mode-slider'), btnFade=$('btn-mode-fade'), btnA=$('btn-mode-only-before'), btnB=$('btn-mode-only-after');
   const intro=$('intro'), introStart=$('intro-start'), introSub=$('intro-sub'), introBar=$('intro-bar');
   const fsEnter=$('fs-enter'), fsExit=$('fs-exit');
-  const btnReload=$('reload');
 
   // ====== 表示モード ======
   let mode='slider';
   function setActive(el,on){ el.setAttribute('aria-pressed', on?'true':'false'); }
   function applySplit(p){ p=Math.max(0,Math.min(100,p)); layerB.style.clipPath=`inset(0 0 0 ${p}%)`; slider.style.left=p+'%'; }
   function syncFadeValue(v){
-    const vv = Number(v)||50;
-    $('fade-pct').textContent = vv+'%';
-    $('fade-pct-fs').textContent = vv+'%';
-    if(mode==='fade'){ layerB.style.opacity=(vv/100).toFixed(2); }
+    fadePct.textContent=v+'%';
+    fadePctFS.textContent=v+'%';
+    if(mode==='fade'){ layerB.style.opacity=(v/100).toFixed(2); }
   }
   function setMode(m){
     mode=m;
     setActive(btnSlider,m==='slider'); setActive(btnFade,m==='fade'); setActive(btnA,m==='only-a'); setActive(btnB,m==='only-b');
     layerA.style.display=''; layerB.style.display='';
     if(m==='fade'){
-      layerB.style.clipPath=''; layerB.style.width='100%'; syncFadeValue(fadeRange.valueAsNumber);
+      layerB.style.clipPath=''; layerB.style.width='100%';
+      syncFadeValue(fadeRange.valueAsNumber);
       slider.hidden=true; fadeRow.style.display=''; updateFsToolbar();
     }else if(m==='slider'){
       fadeRow.style.display='none'; fsToolbar.classList.remove('on');
@@ -257,18 +264,20 @@
     }else if(m==='only-a'){
       slider.hidden=true; fadeRow.style.display='none'; fsToolbar.classList.remove('on'); layerB.style.display='none';
     }else if(m==='only-b'){
-      slider.hidden=true; fadeRow.style.display='none'; fsToolbar.classList.remove('on');
-      layerB.style.display=''; layerB.style.opacity=1; layerB.style.clipPath='inset(0 0 0 0)';
+      slider.hidden=true; fadeRow.style.display='none'; fsToolbar.classList.remove('on'); layerB.style.display=''; layerB.style.opacity=1; layerB.style.clipPath='inset(0 0 0 0)';
     }
   }
   btnSlider.onclick=()=>setMode('slider');
   btnFade.onclick=()=>setMode('fade');
   btnA.onclick=()=>setMode('only-a');
   btnB.onclick=()=>setMode('only-b');
-  fadeRange.oninput  = e => syncFadeValue(e.target.value);
-  fadeRangeFS.oninput= e => syncFadeValue(e.target.value);
 
-  // スライダードラッグ
+  // フェード値の双方向同期
+  function onFadeInput(v){ fadeRange.value=v; fadeRangeFS.value=v; syncFadeValue(Number(v)); }
+  fadeRange.oninput  = e => onFadeInput(e.target.value);
+  fadeRangeFS.oninput= e => onFadeInput(e.target.value);
+
+  // スライダードラッグ（モバイルも精度良く）
   let dragging=false;
   const down=e=>{ dragging=true; e.preventDefault?.(); };
   const up=()=>{ dragging=false; };
@@ -301,13 +310,11 @@
 
   // 再生/停止（停止位置を必ず一致）
   function showPauseMask(on){ pauseMask.classList.toggle('on', !!on); }
-  function playBoth(){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; playBtn.textContent='⏸ 一時停止'; playBtn.setAttribute('aria-pressed','true'); showPauseMask(false); startLoops(); }
-  function pauseBoth(){ try{pA.pauseVideo()}catch{}; try{pB.pauseVideo()}catch{}; playing=false; playBtn.textContent='▶ 再生'; playBtn.setAttribute('aria-pressed','false'); showPauseMask(true); stopLoops(); }
+  function playBoth(){ try{pA.playVideo()}catch{} try{pB.playVideo()}catch{} playing=true; playBtn.textContent='⏸ 一時停止'; playBtn.setAttribute('aria-pressed','true'); showPauseMask(false); startLoops(); }
+  function pauseBoth(){ try{pA.pauseVideo()}catch{} try{pB.pauseVideo()}catch{} playing=false; playBtn.textContent='▶ 再生'; playBtn.setAttribute('aria-pressed','false'); showPauseMask(true); stopLoops(); }
   $('play-pause').onclick=()=>{ if(!(readyA&&readyB) || introOn) return; playing?pauseBoth():playBoth(); };
   $('rewind-5').onclick=()=>nudge(-5);
   $('forward-5').onclick=()=>nudge(+5);
-  btnReload.onclick=()=>location.reload();
-
   function nudge(d){
     if(!(readyA&&readyB)) return;
     const t=Math.max(0,Math.min(total,(pA.getCurrentTime?.()||0)+d));
@@ -316,85 +323,126 @@
   seek.addEventListener('input',()=>updateSeek(parseFloat(seek.value)));
   seek.addEventListener('change',()=>seekBoth(parseFloat(seek.value),true));
 
-  function seekBoth(t, allow){ pA.seekTo(t,allow); pB.seekTo(t,allow); updateSeek(t); }
   function forceSyncOnPause(){
-    const t=pA.getCurrentTime?.()||0; pB.seekTo(t,false); updateSeek(t); lastHardOrPause = performance.now();
+    const t=pA.getCurrentTime?.()||0; // leader の時間
+    pB.seekTo(t,false);
+    updateSeek(t);
+    lastHardOrPause = performance.now();
   }
 
-  // フルスクリーン（iOSは疑似、他はネイティブ→失敗時は疑似）
+  // フルスクリーン（iOSは常に疑似、他はネイティブ→失敗時は疑似）
   function inNativeFS(){ return !!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement); }
-  function reqNative(el){ const f=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen||el.mozRequestFullScreen; try{ f?.call(el); return !!f; }catch{ return false; } }
-  function exitNative(){ const f=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen||document.mozCancelFullScreen; try{ f?.call(document); return !!f; }catch{ return false; } }
+  function reqNative(el){
+    const f=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen||el.mozRequestFullScreen;
+    try{ f?.call(el); return !!f; }catch{ return false; }
+  }
+  function exitNative(){
+    const f=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen||document.mozCancelFullScreen;
+    try{ f?.call(document); return !!f; }catch{ return false; }
+  }
   function enterPFS(){ document.body.classList.add('pfs'); fsExit.classList.add('on'); updateFsToolbar(); }
   function exitPFS(){ document.body.classList.remove('pfs'); fsExit.classList.remove('on'); updateFsToolbar(); }
   function inAnyFS(){ return inNativeFS() || document.body.classList.contains('pfs'); }
-  $('fs-enter').onclick=()=>{ if(isIOS){ document.body.classList.toggle('pfs'); updateFsToolbar(); fsExit.classList.toggle('on', inAnyFS()); } else { if(!reqNative(shell)) enterPFS(); }};
+  function toggleFS(){
+    if(isIOS){ if(document.body.classList.contains('pfs')) exitPFS(); else enterPFS(); return; }
+    if(inNativeFS()){ exitNative(); return; }
+    if(!reqNative(shell)) enterPFS();
+  }
+  $('fs-enter').onclick=toggleFS;
   $('fs-exit').onclick=()=>{ exitNative(); exitPFS(); };
   document.addEventListener('fullscreenchange', ()=>{ $('fs-exit').classList.toggle('on', inAnyFS()); updateFsToolbar(); });
+
   function updateFsToolbar(){ if(inAnyFS() && mode==='fade'){ fsToolbar.classList.add('on'); } else { fsToolbar.classList.remove('on'); } }
 
-  // ====== 同期ループ（速度補正なし・微小seekのみ） ======
+  // 画質制御（段階アップ／ダウン）
+  function applyQuality(p, which, idx){
+    qIndex[which] = Math.max(0, Math.min(QUALITY_ORDER.length-1, idx));
+    try{ p.setPlaybackQuality?.(QUALITY_ORDER[qIndex[which]]); }catch{}
+  }
+  function lowerQualityIfNeeded(){
+    const now = performance.now();
+    if(now - lastHardOrPause < 1200) return; // 直後は様子見
+    const fA=pA.getVideoLoadedFraction?.()||0, fB=pB.getVideoLoadedFraction?.()||0;
+    if(fA<MIN_FRAC || fB<MIN_FRAC){
+      if(qIndex.A>0) applyQuality(pA,'A',qIndex.A-1);
+      if(qIndex.B>0) applyQuality(pB,'B',qIndex.B-1);
+    }
+  }
+  function maybeUpgradeQuality(driftAbs){
+    const fA=pA.getVideoLoadedFraction?.()||0, fB=pB.getVideoLoadedFraction?.()||0;
+    const now = performance.now();
+    if(fA>=UPGRADE_FRAC && fB>=UPGRADE_FRAC && driftAbs<=FINE){
+      if(stableStart===0) stableStart = now;
+      if(now - stableStart >= UPGRADE_STABLE_MS){
+        if(qIndex.A < QUALITY_ORDER.length-1) applyQuality(pA,'A',qIndex.A+1);
+        if(qIndex.B < QUALITY_ORDER.length-1) applyQuality(pB,'B',qIndex.B+1);
+        stableStart = 0;
+      }
+    }else{
+      stableStart = 0;
+    }
+  }
+
+  // バッファ判定
+  function bufferedEnough(p, frac=MIN_FRAC, sec=MIN_SEC){
+    const d=p.getDuration?.()||0, f=p.getVideoLoadedFraction?.()||0;
+    const have=Math.max(f*d, p.getCurrentTime?.()||0);
+    const need=Math.max(frac*d, sec);
+    return have>=need;
+  }
+
+  // 同期基本操作
+  function seekBoth(t, allow){ pA.seekTo(t,allow); pB.seekTo(t,allow); updateSeek(t); }
+  function setRate(p, r){ try{ p.setPlaybackRate?.(r); }catch{} }
+
+  // ====== 同期ループ（rAF + iOSはinterval併用） ======
   function syncStep(){
     const stA=pA.getPlayerState?.(), stB=pB.getPlayerState?.();
     const tA=pA.getCurrentTime?.()||0, tB=pB.getCurrentTime?.()||0;
-
-    // どちらかが終端近辺なら即ループ
-    if(total>0){
-      const near = 0.35;
-      if((total - tA) <= near || (total - tB) <= near){
-        pA.seekTo(0,true); pB.seekTo(0,true);
-        if(playing){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; }
-        updateSeek(0);
-        lastHardOrPause = performance.now();
-        return;
-      }
-    }
-
-    // フォロワーBUFFERING中はリーダーも停止→十分バッファで同時再開
-    if(stB===YT.PlayerState.BUFFERING){
-      try{pA.pauseVideo()}catch{};
-      if(bufferedEnough(pA,RESYNC_FRAC,RESYNC_SEC) && bufferedEnough(pB,RESYNC_FRAC,RESYNC_SEC)){
-        const t = pA.getCurrentTime?.()||tA;
-        seekBoth(t,true);
-        if(!introOn){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; showPauseMask(false); }
-      }
-      updateSeek(tA);
-      return;
-    }
 
     if(stA!==YT.PlayerState.PLAYING || stB!==YT.PlayerState.PLAYING){
       updateSeek(tA); return;
     }
 
-    // バッファ薄なら一旦止めて貯める（画質は常にsmall）
     if(!(bufferedEnough(pA) && bufferedEnough(pB))){
-      try{pA.pauseVideo()}catch{}; try{pB.pauseVideo()}catch{};
+      pauseBoth();
       const id=setInterval(()=>{
         if(bufferedEnough(pA,RESYNC_FRAC,RESYNC_SEC) && bufferedEnough(pB,RESYNC_FRAC,RESYNC_SEC)){
           clearInterval(id);
           seekBoth(pA.getCurrentTime?.()||0, true);
-          try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; showPauseMask(false);
+          playBoth();
         }
-      },220);
-      return;
-    }
+      },250);
+    }else{
+      const drift = tB - tA;
+      const abs   = Math.abs(drift);
+      const now   = performance.now();
 
-    const drift = tB - tA;
-    const abs   = Math.abs(drift);
-    const now   = performance.now();
+      if(abs > HARD){
+        pB.seekTo(tA,true);
+        if(USE_RATE){ setRate(pB, RATE_NORM); rateMode='norm'; rateSince=now; }
+        lastHardOrPause = now;
+      }
+      else if(abs > FINE && (now - lastFine) > COOLDOWN){
+        pB.seekTo(tA,false);
+        lastFine=now;
+      }
+      else if(USE_RATE){
+        let want='norm';
+        if(drift >  RATE_DEAD) want='fast';
+        if(drift < -RATE_DEAD) want='slow';
+        if(want!==rateMode || (now-rateSince)>RATE_MAX_HOLD_MS){
+          rateMode=want; rateSince=now;
+          if(want==='fast') setRate(pB,RATE_FAST);
+          else if(want==='slow') setRate(pB,RATE_SLOW);
+          else setRate(pB,RATE_NORM);
+        }
+      }
 
-    // 大補正
-    if(abs > HARD){
-      pB.seekTo(tA,true);
-      lastHardOrPause = now;
+      lowerQualityIfNeeded();
+      maybeUpgradeQuality(abs);
+      updateSeek(tA);
     }
-    // 微小補正（クールダウン）
-    else if(abs > FINE && (now - lastFine) > COOLDOWN){
-      pB.seekTo(tA,false);
-      lastFine=now;
-    }
-
-    updateSeek(tA);
   }
   function rAFLoop(){ syncStep(); raf=requestAnimationFrame(rAFLoop); }
   function startLoops(){
@@ -406,15 +454,7 @@
     if(tickId){ clearInterval(tickId); tickId=null; }
   }
 
-  // バッファ判定
-  function bufferedEnough(p, frac=MIN_FRAC, sec=MIN_SEC){
-    const d=p.getDuration?.()||0, f=p.getVideoLoadedFraction?.()||0;
-    const have=Math.max(f*d, p.getCurrentTime?.()||0);
-    const need=Math.max(frac*d, sec);
-    return have>=need;
-  }
-
-  // イントロと起動ウォッチドッグ（“止まる”のを潰す）
+  // イントロ
   function updateIntro(){
     const fA=pA?.getVideoLoadedFraction?.()||0, fB=pB?.getVideoLoadedFraction?.()||0;
     const f=Math.max(0,Math.min(1,Math.min(fA,fB)));
@@ -427,28 +467,12 @@
     playBoth();
     introOn=false; intro.style.display='none';
   }
-  function armWatchdog(){
-    // 1.5秒ごとに起動状態を監視：PLAYINGでなければ強制やり直し
-    if(watchdogId) clearInterval(watchdogId);
-    watchdogId = setInterval(()=>{
-      const stA = pA?.getPlayerState?.();
-      const stB = pB?.getPlayerState?.();
-      const ok = (stA===YT.PlayerState.PLAYING) && (stB===YT.PlayerState.PLAYING);
-      if(!ok){
-        // 両者small品質・0.1秒先に合わせて同時再生を試行（詰まり回避）
-        try{pA.setPlaybackQuality?.('small'); pB.setPlaybackQuality?.('small');}catch{}
-        const t = (pA?.getCurrentTime?.()||0) + 0.1;
-        pA.seekTo(t,true); pB.seekTo(t,true);
-        try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{};
-      }
-    }, 1500);
-  }
 
   // YouTube IFrame API
   window.onYouTubeIframeAPIReady=function(){
     const pv={ autoplay:1, controls:0, rel:0, modestbranding:1, playsinline:1, fs:0, iv_load_policy:3, loop:1, disablekb:1, cc_load_policy:0, origin:location.origin };
-    pA=new YT.Player('yt-before',{ videoId: VIDEO_A.id, playerVars:{...pv, playlist: VIDEO_A.id}, events:{ onReady:e=>onReady('A',e), onStateChange:onState }});
-    pB=new YT.Player('yt-after' ,{ videoId: VIDEO_B.id, playerVars:{...pv, playlist: VIDEO_B.id}, events:{ onReady:e=>onReady('B',e), onStateChange:onState }});
+    pA=new YT.Player('yt-before',{ videoId:VIDEO_A.id, playerVars:{...pv, playlist:VIDEO_A.id}, events:{ onReady:e=>onReady('A',e), onStateChange:onState }});
+    pB=new YT.Player('yt-after' ,{ videoId:VIDEO_B.id, playerVars:{...pv, playlist:VIDEO_B.id}, events:{ onReady:e=>onReady('B',e), onStateChange:onState }});
   };
   function onReady(which,e){
     try{ e.target.mute(); }catch{}
@@ -460,40 +484,29 @@
       total=Math.min(dA||0,dB||0); updateSeek(0);
       setMode('slider'); applySplit(50);
 
-      // イントロ：十分バッファで開始 or タップで開始
       const id=setInterval(()=>{
         const f=updateIntro();
         if( f>=MIN_FRAC && bufferedEnough(pA) && bufferedEnough(pB) ){
           clearInterval(id);
           introSub.textContent = '準備完了';
           $('intro-start').disabled=false;
-          if(autoStart){ setTimeout(()=>{ if(introOn) begin(); }, 400); }
+          if(autoStart){ setTimeout(()=>{ if(introOn) begin(); }, 600); }
         } else {
           introSub.textContent = '同期準備中… バッファリング中（低画質で開始）';
         }
       },180);
-
-      // 起動ウォッチドッグ
-      armWatchdog();
     }
   }
   function onState(ev){
     if(!(pA&&pB)) return;
     const st=ev.data;
-
     if(st===YT.PlayerState.PAUSED){ forceSyncOnPause(); pauseBoth(); }
     if(st===YT.PlayerState.PLAYING){ if(!playing && !introOn) playBoth(); showPauseMask(false); }
-    if(st===YT.PlayerState.ENDED){
-      // 二重保険：終了イベントでも確実にループ
-      pA.seekTo(0,true); pB.seekTo(0,true);
-      playBoth();
-      updateSeek(0);
-    }
+    if(st===YT.PlayerState.ENDED){ seekBoth(0,true); playBoth(); }
   }
 
-  // イントロ操作（全体タップでも開始）
+  // イントロ操作
   $('intro-start').onclick=()=>begin();
-  $('intro').onclick=(e)=>{ if(e.target.id==='intro' || e.target.closest('.intro-box')) begin(); };
   $('auto-start').onchange=(e)=>{ autoStart=!!e.target.checked; };
 
   // タブ非表示時の節電：iOSバックアップtickを止める
@@ -503,7 +516,7 @@
   });
 
   // ページ離脱
-  window.addEventListener('beforeunload',()=>{ if(watchdogId) clearInterval(watchdogId); stopLoops(); });
+  window.addEventListener('beforeunload',()=>{ stopLoops(); });
   </script>
 </body>
 </html>
