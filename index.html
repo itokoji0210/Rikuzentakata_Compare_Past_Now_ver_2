@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://s.ytimg.com 'unsafe-inline';
+        style-src  'self' 'unsafe-inline';
+        img-src    'self' data: blob: https://i.ytimg.com;
+        frame-src  https://www.youtube.com https://www.youtube-nocookie.com;
+        connect-src 'self' https://www.youtube.com https://*.googlevideo.com;
+        media-src  https://*.googlevideo.com;
+        font-src   'self' data:;
+        object-src 'none';
+        base-uri   'self';
+        form-action 'self';
+      ">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>陸前高田・高田松原 ３Ｄ同期比較（2006 / 2025）— 起動安定版</title>
+<style>
+  :root { --bg:#0f1115; --panel:#151822; --muted:#9aa3b2; --fg:#e7ebf3; --accent:#5b9cff; --radius:16px; }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;background:#0f1115;color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Noto Sans JP,Helvetica,Arial}
+
+  .wrap{max-width:1500px;margin:16px auto;padding:0 12px 40px}
+  .header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .title{font-size:clamp(18px,2.8vw,28px);font-weight:800;letter-spacing:.2px}
+  .note{color:var(--muted);font-size:12px}
+
+  /* 疑似フルスクリーン（iOS/FS失敗時） */
+  body.pfs{overflow:hidden;}
+  body.pfs .wrap{max-width:none;padding:0}
+  body.pfs .video-shell{position:fixed;inset:0;z-index:9999;border-radius:0;width:100vw;height:100dvh;aspect-ratio:auto}
+  body.pfs .panel{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0}
+
+  .video-shell{
+    position:relative;
+    width: clamp(320px, 96vw, 1400px);
+    margin:0 auto;
+    aspect-ratio:16/9;
+    background:#0b0d13;border:1px solid #20273a;border-radius:var(--radius);
+    overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+    isolation:isolate;user-select:none
+  }
+  .layer{position:absolute;inset:0}
+  .layer iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+  #video-shell{pointer-events:none}
+  .controls,.slider-handle,.fs-btn,.fs-exit,.fs-toolbar{pointer-events:auto}
+
+  /* スライダー */
+  .slider-handle{position:absolute;top:0;bottom:0;width:2px;background:#ffffff66;left:50%;cursor:ew-resize;z-index:6}
+  .slider-dot{position:absolute;top:50%;transform:translate(-50%,-50%);left:50%;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(0,0,0,.35)}
+
+  /* 停止時の極薄オーバーレイ（中央アイコンを隠す／映像は見える） */
+  #pause-mask{position:absolute;inset:0;background:rgba(0,0,0,0.001);display:none;z-index:5}
+  #pause-mask.on{display:block}
+
+  /* イントロ（全体タップでも開始） */
+  #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#0b0f1a88,#0b0f1a88);z-index:7;cursor:pointer}
+  .intro-box{padding:20px 16px;background:rgba(15,17,23,.55);border:1px solid #20273a;border-radius:14px;backdrop-filter:blur(2px);text-align:center}
+  .intro-title{font-weight:800;letter-spacing:.3px;font-size:clamp(16px,3vw,26px);margin-bottom:10px}
+  .intro-sub{color:var(--muted);font-size:13px;margin-bottom:8px}
+  .bar{height:10px;border-radius:999px;background:#1f2a44;overflow:hidden;margin:8px 0}
+  .bar::before{content:"";display:block;height:100%;width:var(--p,0%);background:linear-gradient(90deg,#ff6a6a,#e53935)}
+  .intro-row{display:flex;gap:8px;justify-content:center;align-items:center}
+  .btn-primary{background:linear-gradient(180deg,#2a6cff,#164cff);color:#fff;border:1px solid #335fff;padding:10px 14px;border-radius:12px;font-weight:800;cursor:pointer}
+  .btn-primary[disabled]{opacity:.6;cursor:not-allowed}
+
+  /* 全画面 UI */
+  .fs-btn{position:absolute;top:10px;right:10px;z-index:9;background:linear-gradient(180deg,#1a2233,#111725);color:var(--fg);border:1px solid #26324a;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+  .fs-exit{position:absolute;top:10px;left:10px;z-index:10;display:none;background:linear-gradient(180deg,#1a2233,#111725);color:var(--fg);border:1px solid #26324a;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+  .fs-exit.on{display:block}
+
+  /* FS 専用ツールバー（フェード） */
+  .fs-toolbar{
+    position:absolute;left:0;right:0;bottom:8px;z-index:9;
+    display:none;gap:10px;align-items:center;justify-content:center;
+    padding:8px 10px;
+    background:rgba(0,0,0,.25);backdrop-filter:blur(4px)
+  }
+  .fs-toolbar.on{display:flex}
+  .fs-toolbar input[type="range"]{ width:min(520px,80vw); }
+
+  .panel{background:linear-gradient(180deg,#161b27,#121620);border:1px solid #20273a;border-radius:var(--radius);padding:12px;display:grid;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);margin-top:10px}
+  .row{display:grid;gap:8px;align-items:center}
+  .row.inline{grid-template-columns:auto 1fr auto;gap:10px}
+  .buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{background:linear-gradient(180deg,#1a2233,#111725);color:var(--fg);border:1px solid #26324a;padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer}
+  button[aria-pressed="true"]{outline:2px solid var(--accent)}
+  .seg-btn{border-radius:999px;padding:8px 14px}
+  .time{font-variant-numeric:tabular-nums}
+
+  /* シーク */
+  #seek{height:36px;-webkit-appearance:none;background:transparent;border-radius:999px;padding:12px 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.25), rgba(255,255,255,.25)),
+      linear-gradient(rgba(255,255,255,.60), rgba(255,255,255,.60)),
+      linear-gradient(#e53935,#e53935);
+    background-repeat:no-repeat;
+    background-size:100% 6px, var(--buf,0%) 6px, var(--p,0%) 6px;
+    background-position:left center,left center,left center;
+  }
+  #seek::-webkit-slider-runnable-track{height:6px;background:transparent;border-radius:999px}
+  #seek::-moz-range-track{height:6px;background:transparent;border-radius:999px}
+  #seek::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#e53935;border:0;box-shadow:0 0 0 6px rgba(229,57,53,.25)}
+  #seek::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#e53935;border:0;box-shadow:0 0 0 6px rgba(229,57,53,.25)}
+
+  @media (max-width: 480px) {
+    .title{ font-size: clamp(16px, 5vw, 22px); }
+    .video-shell{ width: 100vw; border-radius: 0; }
+    .panel{ margin: 0; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title">陸前高田・高田松原 ３Ｄ同期比較（2006 / 2025）— 起動安定版</div>
+    </div>
+
+    <div class="video-shell" id="video-shell" aria-label="比較ビュー">
+      <!-- 全画面 UI -->
+      <button id="fs-enter" class="fs-btn" aria-label="全画面表示">⤢ 全画面</button>
+      <button id="fs-exit" class="fs-exit" aria-label="全画面を終了">⤡ 戻る</button>
+
+      <div class="layer" id="layer-before"><div id="yt-before"></div></div>
+      <div class="layer" id="layer-after"><div id="yt-after"></div></div>
+
+      <!-- スライダー -->
+      <div class="slider-handle" id="slider-handle" hidden><div class="slider-dot"></div></div>
+
+      <!-- 停止時：中央アイコン等を隠す -->
+      <div id="pause-mask" aria-hidden="true"></div>
+
+      <!-- FS 専用フェードツールバー（フェード比較時のみ表示） -->
+      <div class="fs-toolbar" id="fs-toolbar" aria-hidden="true">
+        <label for="fade-range-fs">フェード</label>
+        <input type="range" id="fade-range-fs" min="0" max="100" value="50" step="1" />
+        <span id="fade-pct-fs" class="time">50%</span>
+      </div>
+
+      <!-- イントロ（どこをタップしても開始） -->
+      <div id="intro" role="dialog" aria-modal="true">
+        <div class="intro-box">
+          <div class="intro-title">同期準備中…（まずは低画質で確実に開始）</div>
+          <div class="intro-sub" id="intro-sub">バッファを十分に確保しています</div>
+          <div class="bar" id="intro-bar" style="--p:0%"></div>
+          <div class="intro-row">
+            <button id="intro-start" class="btn-primary" disabled>再生開始</button>
+            <label style="font-size:13px;color:var(--muted)"><input type="checkbox" id="auto-start" checked> 準備完了で自動再生</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <div class="row">
+        <div class="buttons" role="group" aria-label="表示モード">
+          <button id="btn-mode-slider"      class="btn seg-btn" aria-pressed="true">スライダー比較</button>
+          <button id="btn-mode-fade"        class="btn seg-btn" aria-pressed="false">フェード比較</button>
+          <button id="btn-mode-only-before" class="btn seg-btn" aria-pressed="false">2006のみ</button>
+          <button id="btn-mode-only-after"  class="btn seg-btn" aria-pressed="false">2025のみ</button>
+        </div>
+      </div>
+
+      <div class="row inline" id="fade-controls" aria-live="polite" style="display:none">
+        <label for="fade-range">フェード量</label>
+        <input type="range" id="fade-range" min="0" max="100" value="50" step="1" />
+        <span id="fade-pct" class="time">50%</span>
+      </div>
+
+      <div class="row" id="transport">
+        <div class="transport-buttons" style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap">
+          <button id="rewind-5">⟲ -5秒</button>
+          <button id="play-pause" class="primary" aria-pressed="false">▶ 再生</button>
+          <button id="forward-5">+5秒 ⟳</button>
+          <button id="reload">↺ 再読み込み</button>
+          <span class="time" id="time-readout">00:00 / 00:00</span>
+        </div>
+        <input type="range" id="seek" min="0" max="0" value="0" step="0.01" aria-label="シークバー" />
+      </div>
+    </div>
+
+    <p class="note">
+      動画提供:
+      <a href="https://youtu.be/pfhojhn_n74" target="_blank" rel="noreferrer noopener">2006（2006-07-27撮影の写真を基に作成）</a>／
+      <a href="https://youtu.be/pdL8hrIGdYA" target="_blank" rel="noreferrer noopener">2025（2025-06-05撮影の写真を基に作成）</a>（YouTube）
+    </p>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+  // ====== 設定（同期最優先・起動安定） ======
+  const VIDEO_A = { id:'pfhojhn_n74', label:'2006' }; // leader
+  const VIDEO_B = { id:'pdL8hrIGdYA', label:'2025' }; // follower
+
+  const ua = navigator.userAgent;
+  const isIOS = /iP(hone|ad|od)/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+
+  // 同期閾値（安定寄せ）
+  const FINE     = 0.08;         // 微小ズレ補正
+  const HARD     = 0.50;         // 大ズレ即seek
+  const COOLDOWN = isIOS ? 700 : 500; // 微小seekのクールダウン
+
+  // バッファ基準（iOSは高め）
+  const MIN_FRAC    = isIOS ? 0.25 : 0.16;
+  const MIN_SEC     = isIOS ? 10   : 6;
+  const RESYNC_FRAC = isIOS ? 0.35 : 0.24;
+  const RESYNC_SEC  = isIOS ? 14   : 8;
+
+  // 画質：iOSはsmall固定、他は開始small→後で状況次第で上げる（ただし本版では安定優先でsmallのまま）
+  const QUALITY_LIST_IOS = ['small'];
+  const QUALITY_LIST_GEN = ['small']; // ←安定最優先。必要なら ['small','medium','large','hd720'] に拡張可
+  const QLIST = isIOS ? QUALITY_LIST_IOS : QUALITY_LIST_GEN;
+
+  // ====== 状態 ======
+  let pA=null, pB=null, readyA=false, readyB=false, playing=false;
+  let introOn=true, autoStart=true, started=false;
+  let raf=null, tickId=null, total=0, lastFine=0;
+  let lastHardOrPause=0;
+  let watchdogId=null; // 起動監視
+
+  // ====== 要素 ======
+  const $ = id => document.getElementById(id);
+  const shell=$('video-shell'), layerA=$('layer-before'), layerB=$('layer-after');
+  const slider=$('slider-handle'), pauseMask=$('pause-mask');
+  const playBtn=$('play-pause'), seek=$('seek'), timeReadout=$('time-readout');
+  const fadeRange=$('fade-range'), fadePct=$('fade-pct'), fadeRow=$('fade-controls');
+  const fadeRangeFS=$('fade-range-fs'), fadePctFS=$('fade-pct-fs'), fsToolbar=$('fs-toolbar');
+  const btnSlider=$('btn-mode-slider'), btnFade=$('btn-mode-fade'), btnA=$('btn-mode-only-before'), btnB=$('btn-mode-only-after');
+  const intro=$('intro'), introStart=$('intro-start'), introSub=$('intro-sub'), introBar=$('intro-bar');
+  const fsEnter=$('fs-enter'), fsExit=$('fs-exit');
+  const btnReload=$('reload');
+
+  // ====== 表示モード ======
+  let mode='slider';
+  function setActive(el,on){ el.setAttribute('aria-pressed', on?'true':'false'); }
+  function applySplit(p){ p=Math.max(0,Math.min(100,p)); layerB.style.clipPath=`inset(0 0 0 ${p}%)`; slider.style.left=p+'%'; }
+  function syncFadeValue(v){
+    const vv = Number(v)||50;
+    $('fade-pct').textContent = vv+'%';
+    $('fade-pct-fs').textContent = vv+'%';
+    if(mode==='fade'){ layerB.style.opacity=(vv/100).toFixed(2); }
+  }
+  function setMode(m){
+    mode=m;
+    setActive(btnSlider,m==='slider'); setActive(btnFade,m==='fade'); setActive(btnA,m==='only-a'); setActive(btnB,m==='only-b');
+    layerA.style.display=''; layerB.style.display='';
+    if(m==='fade'){
+      layerB.style.clipPath=''; layerB.style.width='100%'; syncFadeValue(fadeRange.valueAsNumber);
+      slider.hidden=true; fadeRow.style.display=''; updateFsToolbar();
+    }else if(m==='slider'){
+      fadeRow.style.display='none'; fsToolbar.classList.remove('on');
+      slider.hidden=false; layerB.style.opacity=1; applySplit(parseFloat(slider.style.left)||50);
+    }else if(m==='only-a'){
+      slider.hidden=true; fadeRow.style.display='none'; fsToolbar.classList.remove('on'); layerB.style.display='none';
+    }else if(m==='only-b'){
+      slider.hidden=true; fadeRow.style.display='none'; fsToolbar.classList.remove('on');
+      layerB.style.display=''; layerB.style.opacity=1; layerB.style.clipPath='inset(0 0 0 0)';
+    }
+  }
+  btnSlider.onclick=()=>setMode('slider');
+  btnFade.onclick=()=>setMode('fade');
+  btnA.onclick=()=>setMode('only-a');
+  btnB.onclick=()=>setMode('only-b');
+  fadeRange.oninput  = e => syncFadeValue(e.target.value);
+  fadeRangeFS.oninput= e => syncFadeValue(e.target.value);
+
+  // スライダードラッグ
+  let dragging=false;
+  const down=e=>{ dragging=true; e.preventDefault?.(); };
+  const up=()=>{ dragging=false; };
+  const move=e=>{
+    if(!dragging||mode!=='slider') return;
+    e.preventDefault?.();
+    const pt=e.touches?e.touches[0]:e;
+    const r=shell.getBoundingClientRect(), x=pt.clientX-r.left;
+    applySplit(Math.max(0,Math.min(100,(x/r.width)*100)));
+  };
+  slider.addEventListener('mousedown',down); window.addEventListener('mouseup',up); window.addEventListener('mousemove',move);
+  slider.addEventListener('touchstart',down,{passive:false}); window.addEventListener('touchend',up); window.addEventListener('touchmove',move,{passive:false});
+
+  // 時間・バッファUI
+  const fmt=s=>{ const t=Math.max(0,Math.floor(s||0)); const m=(t/60)|0, r=t%60; return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`; };
+  function updateBar(cur){
+    const fA=pA?.getVideoLoadedFraction?.()||0, fB=pB?.getVideoLoadedFraction?.()||0;
+    const frac=Math.max(0,Math.min(1,Math.min(fA,fB)));
+    const played=Math.max(0,Math.min(1,(cur||0)/total));
+    seek.style.setProperty('--buf',(frac*100)+'%'); seek.style.setProperty('--p',(played*100)+'%');
+    introBar.style.setProperty('--p',(frac*100)+'%');
+  }
+  function updateSeek(t){
+    if(!Number.isFinite(total)||total<=0) return;
+    const c=Math.min(total,Math.max(0,t));
+    seek.max=total.toFixed(2); seek.value=c.toFixed(2);
+    timeReadout.textContent=`${fmt(c)} / ${fmt(total)} (−${fmt(Math.max(0,total-c))})`;
+    updateBar(c);
+  }
+
+  // 再生/停止（停止位置を必ず一致）
+  function showPauseMask(on){ pauseMask.classList.toggle('on', !!on); }
+  function playBoth(){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; playBtn.textContent='⏸ 一時停止'; playBtn.setAttribute('aria-pressed','true'); showPauseMask(false); startLoops(); }
+  function pauseBoth(){ try{pA.pauseVideo()}catch{}; try{pB.pauseVideo()}catch{}; playing=false; playBtn.textContent='▶ 再生'; playBtn.setAttribute('aria-pressed','false'); showPauseMask(true); stopLoops(); }
+  $('play-pause').onclick=()=>{ if(!(readyA&&readyB) || introOn) return; playing?pauseBoth():playBoth(); };
+  $('rewind-5').onclick=()=>nudge(-5);
+  $('forward-5').onclick=()=>nudge(+5);
+  btnReload.onclick=()=>location.reload();
+
+  function nudge(d){
+    if(!(readyA&&readyB)) return;
+    const t=Math.max(0,Math.min(total,(pA.getCurrentTime?.()||0)+d));
+    seekBoth(t,true);
+  }
+  seek.addEventListener('input',()=>updateSeek(parseFloat(seek.value)));
+  seek.addEventListener('change',()=>seekBoth(parseFloat(seek.value),true));
+
+  function seekBoth(t, allow){ pA.seekTo(t,allow); pB.seekTo(t,allow); updateSeek(t); }
+  function forceSyncOnPause(){
+    const t=pA.getCurrentTime?.()||0; pB.seekTo(t,false); updateSeek(t); lastHardOrPause = performance.now();
+  }
+
+  // フルスクリーン（iOSは疑似、他はネイティブ→失敗時は疑似）
+  function inNativeFS(){ return !!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement); }
+  function reqNative(el){ const f=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen||el.mozRequestFullScreen; try{ f?.call(el); return !!f; }catch{ return false; } }
+  function exitNative(){ const f=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen||document.mozCancelFullScreen; try{ f?.call(document); return !!f; }catch{ return false; } }
+  function enterPFS(){ document.body.classList.add('pfs'); fsExit.classList.add('on'); updateFsToolbar(); }
+  function exitPFS(){ document.body.classList.remove('pfs'); fsExit.classList.remove('on'); updateFsToolbar(); }
+  function inAnyFS(){ return inNativeFS() || document.body.classList.contains('pfs'); }
+  $('fs-enter').onclick=()=>{ if(isIOS){ document.body.classList.toggle('pfs'); updateFsToolbar(); fsExit.classList.toggle('on', inAnyFS()); } else { if(!reqNative(shell)) enterPFS(); }};
+  $('fs-exit').onclick=()=>{ exitNative(); exitPFS(); };
+  document.addEventListener('fullscreenchange', ()=>{ $('fs-exit').classList.toggle('on', inAnyFS()); updateFsToolbar(); });
+  function updateFsToolbar(){ if(inAnyFS() && mode==='fade'){ fsToolbar.classList.add('on'); } else { fsToolbar.classList.remove('on'); } }
+
+  // ====== 同期ループ（速度補正なし・微小seekのみ） ======
+  function syncStep(){
+    const stA=pA.getPlayerState?.(), stB=pB.getPlayerState?.();
+    const tA=pA.getCurrentTime?.()||0, tB=pB.getCurrentTime?.()||0;
+
+    // どちらかが終端近辺なら即ループ
+    if(total>0){
+      const near = 0.35;
+      if((total - tA) <= near || (total - tB) <= near){
+        pA.seekTo(0,true); pB.seekTo(0,true);
+        if(playing){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; }
+        updateSeek(0);
+        lastHardOrPause = performance.now();
+        return;
+      }
+    }
+
+    // フォロワーBUFFERING中はリーダーも停止→十分バッファで同時再開
+    if(stB===YT.PlayerState.BUFFERING){
+      try{pA.pauseVideo()}catch{};
+      if(bufferedEnough(pA,RESYNC_FRAC,RESYNC_SEC) && bufferedEnough(pB,RESYNC_FRAC,RESYNC_SEC)){
+        const t = pA.getCurrentTime?.()||tA;
+        seekBoth(t,true);
+        if(!introOn){ try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; showPauseMask(false); }
+      }
+      updateSeek(tA);
+      return;
+    }
+
+    if(stA!==YT.PlayerState.PLAYING || stB!==YT.PlayerState.PLAYING){
+      updateSeek(tA); return;
+    }
+
+    // バッファ薄なら一旦止めて貯める（画質は常にsmall）
+    if(!(bufferedEnough(pA) && bufferedEnough(pB))){
+      try{pA.pauseVideo()}catch{}; try{pB.pauseVideo()}catch{};
+      const id=setInterval(()=>{
+        if(bufferedEnough(pA,RESYNC_FRAC,RESYNC_SEC) && bufferedEnough(pB,RESYNC_FRAC,RESYNC_SEC)){
+          clearInterval(id);
+          seekBoth(pA.getCurrentTime?.()||0, true);
+          try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{}; playing=true; showPauseMask(false);
+        }
+      },220);
+      return;
+    }
+
+    const drift = tB - tA;
+    const abs   = Math.abs(drift);
+    const now   = performance.now();
+
+    // 大補正
+    if(abs > HARD){
+      pB.seekTo(tA,true);
+      lastHardOrPause = now;
+    }
+    // 微小補正（クールダウン）
+    else if(abs > FINE && (now - lastFine) > COOLDOWN){
+      pB.seekTo(tA,false);
+      lastFine=now;
+    }
+
+    updateSeek(tA);
+  }
+  function rAFLoop(){ syncStep(); raf=requestAnimationFrame(rAFLoop); }
+  function startLoops(){
+    if(!raf) raf=requestAnimationFrame(rAFLoop);
+    if(isIOS && !tickId){ tickId=setInterval(syncStep, 180); } // iOSはbackup tick
+  }
+  function stopLoops(){
+    if(raf){ cancelAnimationFrame(raf); raf=null; }
+    if(tickId){ clearInterval(tickId); tickId=null; }
+  }
+
+  // バッファ判定
+  function bufferedEnough(p, frac=MIN_FRAC, sec=MIN_SEC){
+    const d=p.getDuration?.()||0, f=p.getVideoLoadedFraction?.()||0;
+    const have=Math.max(f*d, p.getCurrentTime?.()||0);
+    const need=Math.max(frac*d, sec);
+    return have>=need;
+  }
+
+  // イントロと起動ウォッチドッグ（“止まる”のを潰す）
+  function updateIntro(){
+    const fA=pA?.getVideoLoadedFraction?.()||0, fB=pB?.getVideoLoadedFraction?.()||0;
+    const f=Math.max(0,Math.min(1,Math.min(fA,fB)));
+    introBar.style.setProperty('--p',(f*100)+'%');
+    return f;
+  }
+  function begin(){
+    if(started) return; started=true;
+    pA.seekTo(0,true); pB.seekTo(0,true);
+    playBoth();
+    introOn=false; intro.style.display='none';
+  }
+  function armWatchdog(){
+    // 1.5秒ごとに起動状態を監視：PLAYINGでなければ強制やり直し
+    if(watchdogId) clearInterval(watchdogId);
+    watchdogId = setInterval(()=>{
+      const stA = pA?.getPlayerState?.();
+      const stB = pB?.getPlayerState?.();
+      const ok = (stA===YT.PlayerState.PLAYING) && (stB===YT.PlayerState.PLAYING);
+      if(!ok){
+        // 両者small品質・0.1秒先に合わせて同時再生を試行（詰まり回避）
+        try{pA.setPlaybackQuality?.('small'); pB.setPlaybackQuality?.('small');}catch{}
+        const t = (pA?.getCurrentTime?.()||0) + 0.1;
+        pA.seekTo(t,true); pB.seekTo(t,true);
+        try{pA.playVideo()}catch{}; try{pB.playVideo()}catch{};
+      }
+    }, 1500);
+  }
+
+  // YouTube IFrame API
+  window.onYouTubeIframeAPIReady=function(){
+    const pv={ autoplay:1, controls:0, rel:0, modestbranding:1, playsinline:1, fs:0, iv_load_policy:3, loop:1, disablekb:1, cc_load_policy:0, origin:location.origin };
+    pA=new YT.Player('yt-before',{ videoId: VIDEO_A.id, playerVars:{...pv, playlist: VIDEO_A.id}, events:{ onReady:e=>onReady('A',e), onStateChange:onState }});
+    pB=new YT.Player('yt-after' ,{ videoId: VIDEO_B.id, playerVars:{...pv, playlist: VIDEO_B.id}, events:{ onReady:e=>onReady('B',e), onStateChange:onState }});
+  };
+  function onReady(which,e){
+    try{ e.target.mute(); }catch{}
+    try{ e.target.setPlaybackQuality('small'); }catch{}
+    if(which==='A') readyA=true; else readyB=true;
+
+    if(readyA && readyB){
+      const dA=pA.getDuration?.()||0, dB=pB.getDuration?.()||0;
+      total=Math.min(dA||0,dB||0); updateSeek(0);
+      setMode('slider'); applySplit(50);
+
+      // イントロ：十分バッファで開始 or タップで開始
+      const id=setInterval(()=>{
+        const f=updateIntro();
+        if( f>=MIN_FRAC && bufferedEnough(pA) && bufferedEnough(pB) ){
+          clearInterval(id);
+          introSub.textContent = '準備完了';
+          $('intro-start').disabled=false;
+          if(autoStart){ setTimeout(()=>{ if(introOn) begin(); }, 400); }
+        } else {
+          introSub.textContent = '同期準備中… バッファリング中（低画質で開始）';
+        }
+      },180);
+
+      // 起動ウォッチドッグ
+      armWatchdog();
+    }
+  }
+  function onState(ev){
+    if(!(pA&&pB)) return;
+    const st=ev.data;
+
+    if(st===YT.PlayerState.PAUSED){ forceSyncOnPause(); pauseBoth(); }
+    if(st===YT.PlayerState.PLAYING){ if(!playing && !introOn) playBoth(); showPauseMask(false); }
+    if(st===YT.PlayerState.ENDED){
+      // 二重保険：終了イベントでも確実にループ
+      pA.seekTo(0,true); pB.seekTo(0,true);
+      playBoth();
+      updateSeek(0);
+    }
+  }
+
+  // イントロ操作（全体タップでも開始）
+  $('intro-start').onclick=()=>begin();
+  $('intro').onclick=(e)=>{ if(e.target.id==='intro' || e.target.closest('.intro-box')) begin(); };
+  $('auto-start').onchange=(e)=>{ autoStart=!!e.target.checked; };
+
+  // タブ非表示時の節電：iOSバックアップtickを止める
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.hidden){ if(tickId){ clearInterval(tickId); tickId=null; } }
+    else if(isIOS && playing && !tickId){ tickId=setInterval(syncStep,180); }
+  });
+
+  // ページ離脱
+  window.addEventListener('beforeunload',()=>{ if(watchdogId) clearInterval(watchdogId); stopLoops(); });
+  </script>
+</body>
+</html>
